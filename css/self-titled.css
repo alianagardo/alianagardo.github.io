@@ -1,0 +1,56 @@
+﻿/* Self-titled preview. The original stylesheet still handles layout. */
+:root {
+    color-scheme: dark;
+    --paper: #101011;
+    --ink: #dedddd;
+    --rule: #373739;
+    --rose: #e4bdc7;
+    --pink: #bca5ab;
+}
+
+nav a { color: #cac9cb; }
+h2, h3, #myfavs ol > li { color: #faf9f7; }
+
+#home {
+    background: #090909;
+    color: white;
+}
+
+#home img { filter: grayscale(1) brightness(.73) contrast(1.12); }
+
+#home::before {
+    background: radial-gradient(ellipse, transparent 42%, #0007),
+                linear-gradient(transparent 36%, #070708ee 98%);
+}
+
+/* A white tube of light with a soft halo on both sides. */
+#home h1 {
+    border-color: #fff;
+    box-shadow: 0 0 5px #fff, 0 0 24px #ffffff66,
+                inset 0 0 5px #fff9, inset 0 0 24px #ffffff30;
+    text-shadow: 0 0 15px #ffffff45;
+    font-family: "Times New Roman", serif;
+    letter-spacing: -.055em;
+}
+
+#home p { color: #e1dfe0; margin-top: 1.25rem; }
+
+/* Small track numbers keep the longer sections easy to scan. */
+body { counter-reset: track; }
+body > div:not(#home) { counter-increment: track; }
+h2::before {
+    content: counter(track, decimal-leading-zero) "  /  05";
+    display: block;
+    margin-bottom: .85rem;
+    font: .75rem/1.4 Consolas, monospace;
+    letter-spacing: .15em;
+    color: var(--rose);
+}
+
+.album img {
+    outline: 1px solid #ffffff24;
+    box-shadow: 0 10px 25px #0006;
+}
+
+#liveperformances::before { opacity: .24; }
+#liveperformances iframe { background: #080808; }

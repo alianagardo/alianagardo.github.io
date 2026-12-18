@@ -1,0 +1,341 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Mini Sudoku</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f5ed;
+      --ink: #172d26;
+      --green: #195d48;
+      --muted: #52645b;
+      --line: #c9d4c8;
+      --white: #fffefa;
+      --error: #a22638;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main { width: min(880px, calc(100% - 2rem)); margin: clamp(2rem, 7vw, 5rem) auto; }
+    header { border-top: 3px solid var(--green); padding-top: 1rem; margin-bottom: 2rem; }
+    #date { color: var(--green); font-weight: 750; }
+    h1 { font: 700 clamp(2.6rem, 7vw, 5rem)/1 Georgia, serif; letter-spacing: -.055em; margin: .35em 0 .2em; }
+    h2 { font: 700 1.45rem Georgia, serif; margin: 0 0 .85rem; }
+    p { margin: 0; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #a26819; outline-offset: 3px; z-index: 1; }
+    .intro, .hint { color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(1rem, 4vw, 2.5rem); align-items: start; }
+    .card { background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: clamp(1rem, 3vw, 1.6rem); }
+    .board { display: grid; grid-template-columns: repeat(6, 1fr); border: 2px solid var(--ink); border-radius: 5px; overflow: hidden; }
+    .cell {
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
+      padding: 0;
+      min-width: 0;
+      background: var(--white);
+      border: 0;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      font-size: clamp(1.15rem, 4vw, 2rem);
+      font-weight: 650;
+    }
+    .cell:nth-child(6n + 3) { border-right: 2px solid var(--ink); }
+    .cell:nth-child(6n) { border-right: 0; }
+    .cell:nth-child(n + 7):nth-child(-n + 12),
+    .cell:nth-child(n + 19):nth-child(-n + 24) { border-bottom: 2px solid var(--ink); }
+    .cell:nth-child(n + 31) { border-bottom: 0; }
+    .cell.given { background: #e8ede4; cursor: default; }
+    .cell.filled { color: var(--green); cursor: default; }
+    .cell.selected { background: #cee8db; box-shadow: inset 0 0 0 2px var(--green); }
+    .cell.wrong { background: #fae2e5; color: var(--error); box-shadow: inset 0 0 0 2px var(--error); }
+    .cell:focus-visible { outline-offset: -4px; }
+    .difficulty, .keypad { display: grid; gap: .45rem; }
+    .difficulty { grid-template-columns: repeat(3, 1fr); }
+    .keypad { grid-template-columns: repeat(6, 1fr); margin: .85rem 0 .65rem; }
+    .difficulty button, .keypad button {
+      min-height: 44px;
+      padding: .35rem .15rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      font-weight: 700;
+    }
+    .difficulty button:hover, .keypad button:hover { border-color: var(--green); }
+    .difficulty button[aria-pressed="true"] { color: white; background: var(--green); border-color: var(--green); }
+    .keypad button:disabled { opacity: .45; cursor: default; }
+    dl { display: grid; grid-template-columns: 1fr 1fr; margin: 1.25rem 0 0; border-top: 1px solid var(--line); padding-top: 1rem; }
+    dt, .hint { font-size: .875rem; }
+    dd { margin: 0; font-size: 1.5rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+    #status { margin-top: 1rem; min-height: 3em; color: var(--green); font-weight: 650; }
+    #status.error { color: var(--error); }
+    #placeholder { display: grid; place-items: center; min-height: 16rem; text-align: center; color: var(--muted); }
+    [hidden] { display: none !important; }
+    @media (max-width: 680px) {
+      .layout { grid-template-columns: 1fr; }
+      .controls { grid-row: 1; }
+      main { max-width: 470px; }
+      #status { min-height: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p id="date"></p>
+      <h1>Daily Mini Sudoku</h1>
+      <p class="intro">Fill each row, column, and 2 × 3 box with the numbers 1–6.</p>
+    </header>
+
+    <div class="layout">
+      <section class="card" aria-label="Sudoku puzzle">
+        <div id="placeholder">Choose a difficulty to reveal today's puzzle.</div>
+        <div id="game" hidden>
+          <div id="board" class="board" role="group" aria-label="6 by 6 Sudoku grid"></div>
+          <div id="keypad" class="keypad" role="group" aria-label="Number pad"></div>
+          <p class="hint">Select a square, then tap a number or type 1–6. Use the arrow keys to move.</p>
+        </div>
+      </section>
+
+      <section class="card controls" aria-labelledby="difficulty-heading">
+        <h2 id="difficulty-heading">Choose difficulty</h2>
+        <div class="difficulty" id="difficulty">
+          <button type="button" data-level="easy" aria-pressed="false">Easy</button>
+          <button type="button" data-level="medium" aria-pressed="false">Medium</button>
+          <button type="button" data-level="hard" aria-pressed="false">Hard</button>
+        </div>
+        <dl id="stats" hidden>
+          <div><dt>Score</dt><dd id="score">0</dd></div>
+          <div><dt>Mistakes</dt><dd id="mistakes">0</dd></div>
+        </dl>
+        <p id="status" role="status"></p>
+        <p class="hint" id="scoring" hidden>+10 per correct entry, −5 per mistake. Minimum score is 0.</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const size = 6;
+    const digits = [1, 2, 3, 4, 5, 6];
+    const blanks = { easy: 12, medium: 18, hard: 23 };
+    const today = new Date();
+    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].join('-');
+    const board = document.getElementById('board');
+    const keypad = document.getElementById('keypad');
+    const difficulty = document.getElementById('difficulty');
+    const status = document.getElementById('status');
+    let level, puzzle, solution, entries, mistakes, score, selected, wrong;
+
+    document.getElementById('date').textContent = new Intl.DateTimeFormat('en', {
+      weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+    }).format(today);
+
+    function createPuzzle(seed, target) {
+      let state = 0;
+      for (const character of seed) state = (Math.imul(state, 31) + character.charCodeAt(0)) >>> 0;
+
+      function shuffle(items) {
+        const copy = [...items];
+        for (let i = copy.length - 1; i > 0; i--) {
+          state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+          const j = Math.floor(state / 4294967296 * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function shuffledGroups(count, width) {
+        return shuffle(Array.from({ length: count }, (_, i) => i)).flatMap(group =>
+          shuffle(Array.from({ length: width }, (_, i) => group * width + i))
+        );
+      }
+
+      const symbols = shuffle(digits);
+      const rows = shuffledGroups(3, 2);
+      const columns = shuffledGroups(2, 3);
+      const answer = rows.flatMap(row => columns.map(column =>
+        symbols[(row * 3 + Math.floor(row / 2) + column) % size]
+      ));
+      const given = [...answer];
+      let removed = 0;
+      for (const index of shuffle(answer.keys())) {
+        given[index] = 0;
+        if (countSolutions(given) === 1) {
+          removed++;
+          if (removed === target) break;
+        } else {
+          given[index] = answer[index];
+        }
+      }
+      return { given, answer };
+    }
+
+    function countSolutions(grid) {
+      let index = -1;
+      let options = digits;
+      for (let i = 0; i < grid.length; i++) {
+        if (grid[i]) continue;
+        const row = Math.floor(i / size);
+        const column = i % size;
+        const used = new Set();
+        for (let offset = 0; offset < size; offset++) {
+          used.add(grid[row * size + offset]);
+          used.add(grid[offset * size + column]);
+          const boxRow = row - row % 2 + Math.floor(offset / 3);
+          const boxColumn = column - column % 3 + offset % 3;
+          used.add(grid[boxRow * size + boxColumn]);
+        }
+        const possible = digits.filter(digit => !used.has(digit));
+        if (!possible.length) return 0;
+        if (index < 0 || possible.length < options.length) {
+          index = i;
+          options = possible;
+          if (options.length === 1) break;
+        }
+      }
+      if (index < 0) return 1;
+      let total = 0;
+      for (const value of options) {
+        grid[index] = value;
+        total += countSolutions(grid);
+        if (total >= 2) break;
+      }
+      grid[index] = 0;
+      return total;
+    }
+
+    function storageKey() {
+      return 'daily-mini-sudoku:v1:' + day + ':' + level;
+    }
+
+    function announce(message, error = false) {
+      status.textContent = message;
+      status.classList.toggle('error', error);
+    }
+
+    function remaining() {
+      return entries.filter((value, index) => !value && !puzzle[index]).length;
+    }
+
+    function select(index, focus = false) {
+      selected = index;
+      render();
+      if (focus) board.children[index].focus();
+    }
+
+    function render() {
+      const left = remaining();
+      for (const [index, cell] of Array.from(board.children).entries()) {
+        const value = puzzle[index] || entries[index];
+        const incorrect = wrong?.index === index;
+        cell.textContent = value || (incorrect ? wrong.value : '');
+        cell.classList.toggle('given', Boolean(puzzle[index]));
+        cell.classList.toggle('filled', Boolean(entries[index]));
+        cell.classList.toggle('selected', selected === index);
+        cell.classList.toggle('wrong', incorrect);
+        cell.tabIndex = index === selected ? 0 : -1;
+        const position = 'Row ' + (Math.floor(index / size) + 1) + ', column ' + (index % size + 1);
+        const description = puzzle[index] ? value + ', clue' : value ? value + ', correct' :
+          incorrect ? wrong.value + ', incorrect' : 'empty';
+        cell.setAttribute('aria-label', position + ', ' + description);
+      }
+      for (const button of keypad.children) {
+        button.disabled = !left || selected < 0 || Boolean(puzzle[selected] || entries[selected]);
+      }
+      document.getElementById('score').textContent = score;
+      document.getElementById('mistakes').textContent = mistakes;
+    }
+
+    function start(nextLevel) {
+      if (nextLevel === level) return;
+      level = nextLevel;
+      ({ given: puzzle, answer: solution } = createPuzzle(day + ':' + level, blanks[level]));
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(storageKey())); } catch {}
+      entries = puzzle.map((clue, index) =>
+        !clue && saved?.entries?.[index] === solution[index] ? solution[index] : 0
+      );
+      mistakes = Number.isSafeInteger(saved?.mistakes) && saved.mistakes >= 0 ? saved.mistakes : 0;
+      score = Number.isSafeInteger(saved?.score) && saved.score >= 0 ? saved.score : 0;
+      wrong = null;
+
+      for (const button of difficulty.children) {
+        button.setAttribute('aria-pressed', button.dataset.level === level);
+      }
+      document.getElementById('placeholder').hidden = true;
+      for (const id of ['game', 'stats', 'scoring']) document.getElementById(id).hidden = false;
+      const firstEmpty = puzzle.findIndex((clue, index) => !clue && !entries[index]);
+      select(Math.max(firstEmpty, 0), firstEmpty >= 0);
+      announce(firstEmpty >= 0 ? remaining() + ' squares to fill.' : 'Puzzle complete! Final score: ' + score + '.');
+    }
+
+    function enter(value) {
+      if (!level || selected < 0 || puzzle[selected] || entries[selected]) return;
+      if (solution[selected] === value) {
+        entries[selected] = value;
+        score += 10;
+        wrong = null;
+        const left = remaining();
+        announce(left ? 'Correct! ' + left + (left === 1 ? ' square left.' : ' squares left.') :
+          'Puzzle complete! Final score: ' + score + '.');
+      } else {
+        wrong = { index: selected, value };
+        mistakes++;
+        score = Math.max(0, score - 5);
+        announce(value + ' does not fit here. Try again.', true);
+      }
+      try { localStorage.setItem(storageKey(), JSON.stringify({ entries, mistakes, score })); } catch {}
+      render();
+      board.children[selected].focus();
+    }
+
+    for (let index = 0; index < size * size; index++) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      cell.addEventListener('click', () => select(index, true));
+      board.append(cell);
+    }
+    for (const digit of digits) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = digit;
+      button.addEventListener('click', () => enter(digit));
+      keypad.append(button);
+    }
+    for (const button of difficulty.children) {
+      button.addEventListener('click', () => start(button.dataset.level));
+    }
+
+    document.getElementById('game').addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (/^[1-6]$/.test(event.key)) {
+        event.preventDefault();
+        if (!event.repeat) enter(Number(event.key));
+        return;
+      }
+      if (!board.contains(event.target)) return;
+      const row = Math.floor(selected / size);
+      const column = selected % size;
+      const next = {
+        ArrowUp: row > 0 ? selected - size : selected,
+        ArrowDown: row < size - 1 ? selected + size : selected,
+        ArrowLeft: column > 0 ? selected - 1 : selected,
+        ArrowRight: column < size - 1 ? selected + 1 : selected
+      };
+      if (Object.hasOwn(next, event.key)) {
+        event.preventDefault();
+        select(next[event.key], true);
+      }
+    });
+  </script>
+</body>
+</html>
